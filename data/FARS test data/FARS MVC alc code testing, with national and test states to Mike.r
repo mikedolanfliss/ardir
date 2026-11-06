@@ -19,7 +19,7 @@
 #   p1:p10 are evaluated separately. P1:P10 is the person-level imputation from FARS. For persons involved
 #                                    in the crash (driver/non-occupant)
 #                                    A1:A10 (not used here): FYI is the BAC for the crash-level highest driver BAC
-# 
+#
 #   Counts are calculated within each imputation and then averaged across the 10 imputations (mean)
 #   (consistent with CDC methods, I tried median too and mean got us within very small rounding margins)
 # =====================================================================
@@ -31,18 +31,13 @@ library(stringr)
 
 # =====================================================================
 # 1. LOAD FARS DATA (if needed, only do once) ####
-# =====================================================================
-
-fars <- rfars::get_fars(
-  years = 2015:2024,
-  proceed = TRUE
-)
+fars <- rfars::get_fars(years = 2015:2024, proceed = TRUE)
+fars |> str(max.level = 1)
 
 # =====================================================================
 # 2. CREATE PERSON-LEVEL WORKING DATASET ####
-#
 # One row = one person involved in a FARS fatal crash.
-# =====================================================================
+# MDF - is this correct? looks like one crash. What is p1-p10?
 
 fars_person_tbl <- fars$flat |>
   select(
@@ -70,35 +65,19 @@ fars_person_tbl <- fars$flat |>
 # BAC values are stored in hundredths:
 #   8 = 0.08 g/dL
 #  Dataset: 1 row = 1 death
+# TODO MDF note - is this ALL people?
 # =====================================================================
 
 fars_crash_bac_tbl <- fars_person_tbl |>
-  group_by(
-    year,
-    state,
-    st_case
-  ) |>
+  group_by(year, state, st_case) |>
   summarise(
-    across(
-      p1:p10,
-      ~ any(.x >= 8, na.rm = TRUE),
-      .names = "alc_{.col}"
-    ),
+    across(p1:p10, ~ any(.x >= 8, na.rm = TRUE), .names = "alc_{.col}"),
     .groups = "drop"
   )
 
 fars_death_tbl <- fars_person_tbl |>
-  left_join(
-    fars_crash_bac_tbl,
-    by = c(
-      "year",
-      "state",
-      "st_case"
-    )
-  ) |>
-  filter(
-    inj_sev == "Fatal Injury (K)"
-  )
+  left_join(fars_crash_bac_tbl, by = c("year", "state", "st_case")) |>
+  filter(inj_sev == "Fatal Injury (K)")
 
 # =====================================================================
 # 4. CREATE AGE GROUPS ####
@@ -107,29 +86,14 @@ fars_death_tbl <- fars_person_tbl |>
 # =====================================================================
 
 fars_death_tbl <- fars_death_tbl |>
-  mutate(
-
+  mutate( 
     age_numeric = case_when(
-
-      as.character(age) == "Less than One Year" ~ 0,
-
-      str_detect(
-        as.character(age),
-        "^\\d+ Years?$"
-      ) ~
-        as.numeric(
-          str_extract(
-            as.character(age),
-            "\\d+"
-          )
-        ),
-
-      TRUE ~ NA_real_
-    ),
+      as.character(age) == "Less than One Year" ~ 0, # MDF is age not already 
+      str_detect(as.character(age),"^\\d+ Years?$") ~ as.numeric(str_extract(as.character(age),"\\d+")),
+      TRUE ~ NA_real_),
 
     age_group = case_when(
-
-      age_numeric >= 0  & age_numeric <= 14 ~ "0-14",
+      age_numeric >= 0 & age_numeric <= 14 ~ "0-14",
       age_numeric >= 15 & age_numeric <= 19 ~ "15-19",
       age_numeric >= 20 & age_numeric <= 24 ~ "20-24",
       age_numeric >= 25 & age_numeric <= 34 ~ "25-34",
@@ -194,7 +158,6 @@ fars_state_year_mi_counts <- fars_death_mi_tbl |>
     imputation
   ) |>
   summarise(
-
     total_deaths = n(),
 
     alcohol_deaths = sum(
@@ -226,7 +189,6 @@ fars_state_year_tbl <- fars_state_year_mi_counts |>
     state
   ) |>
   summarise(
-
     total_deaths = first(total_deaths),
 
     alcohol_deaths = mean(
@@ -240,7 +202,6 @@ fars_state_year_tbl <- fars_state_year_mi_counts |>
     .groups = "drop"
   ) |>
   mutate(
-
     aaf = alcohol_deaths /
       total_deaths,
 
@@ -259,8 +220,7 @@ fars_state_year_tbl <- fars_state_year_mi_counts |>
 
 state_year_count_check <- fars_state_year_tbl |>
   mutate(
-    difference =
-      alcohol_deaths +
+    difference = alcohol_deaths +
       nonalcohol_deaths -
       total_deaths
   ) |>
@@ -293,10 +253,11 @@ selected_state_death_mi_tbl <- fars_death_mi_tbl |>
   filter(
     state %in% selected_states,
     !is.na(age_group),
-    sex %in% c(
-      "Male",
-      "Female"
-    )
+    sex %in%
+      c(
+        "Male",
+        "Female"
+      )
   )
 
 # =====================================================================
@@ -316,7 +277,6 @@ selected_state_age_sex_mi_counts <-
     imputation
   ) |>
   summarise(
-
     total_deaths = n(),
 
     alcohol_deaths = sum(
@@ -335,8 +295,8 @@ selected_state_age_sex_mi_counts <-
 
 # =====================================================================
 # 12. AVERAGE COUNTS ACROSS IMPUTATIONS  ####
-#     This is where we take the average across the 10 imputations 
-#     
+#     This is where we take the average across the 10 imputations
+#
 # =====================================================================
 
 selected_state_age_sex_tbl <-
@@ -348,7 +308,6 @@ selected_state_age_sex_tbl <-
     sex
   ) |>
   summarise(
-
     total_deaths = first(total_deaths),
 
     alcohol_deaths = mean(
@@ -372,7 +331,6 @@ selected_state_age_sex_tbl <-
 selected_state_age_sex_tbl <-
   selected_state_age_sex_tbl |>
   complete(
-
     nesting(
       state,
       year
@@ -415,11 +373,10 @@ selected_state_age_sex_tbl <-
   ) |>
 
   mutate(
-
     aaf = case_when(
       total_deaths > 0 ~
         alcohol_deaths /
-          total_deaths,
+        total_deaths,
 
       TRUE ~ NA_real_
     ),
@@ -471,8 +428,7 @@ print(selected_state_row_check)
 selected_state_count_check <-
   selected_state_age_sex_tbl |>
   mutate(
-    difference =
-      alcohol_deaths +
+    difference = alcohol_deaths +
       nonalcohol_deaths -
       total_deaths
   ) |>
@@ -493,7 +449,7 @@ View(selected_state_age_sex_tbl)
 # 17. CREATE STATE-SPECIFIC TABLES & VIEW RESULTS ####
 # # (look year by year and compare with ARDI too for 2020-2021, RI and CO accurate)
 #     It is expected there could be some variation with our output and the CDC (just a few cases) if they were re-classified or added
-#     or removed from the FARS or alcohol-specific counts. Should be very close though. 
+#     or removed from the FARS or alcohol-specific counts. Should be very close though.
 # =====================================================================
 
 ri_age_sex_tbl <- selected_state_age_sex_tbl |>
@@ -551,12 +507,13 @@ write.csv(
 
 selected_state_year_tbl <- fars_state_year_tbl |>
   filter(
-    state %in% c(
-      "Rhode Island",
-      "North Carolina",
-      "New Mexico",
-      "Colorado"
-    )
+    state %in%
+      c(
+        "Rhode Island",
+        "North Carolina",
+        "New Mexico",
+        "Colorado"
+      )
   ) |>
   arrange(
     state,
@@ -575,10 +532,11 @@ View(selected_state_year_tbl)
 fars_state_age_sex_mi_counts <- fars_death_mi_tbl |>
   filter(
     !is.na(age_group),
-    sex %in% c(
-      "Male",
-      "Female"
-    )
+    sex %in%
+      c(
+        "Male",
+        "Female"
+      )
   ) |>
   group_by(
     state,
@@ -588,7 +546,6 @@ fars_state_age_sex_mi_counts <- fars_death_mi_tbl |>
     imputation
   ) |>
   summarise(
-
     total_deaths = n(),
 
     alcohol_deaths = sum(
@@ -618,7 +575,7 @@ fars_state_age_sex_tbl <- fars_state_age_sex_tbl |>
   right_join(
     expand_grid(
       state_year_combinations,
-      
+
       age_group = factor(
         c(
           "0-14",
@@ -642,7 +599,7 @@ fars_state_age_sex_tbl <- fars_state_age_sex_tbl |>
         ),
         ordered = TRUE
       ),
-      
+
       sex = c(
         "Male",
         "Female"
@@ -655,37 +612,36 @@ fars_state_age_sex_tbl <- fars_state_age_sex_tbl |>
       "sex"
     )
   ) |>
-  
+
   mutate(
-    
     total_deaths = replace_na(
       total_deaths,
       0
     ),
-    
+
     alcohol_deaths = replace_na(
       alcohol_deaths,
       0
     ),
-    
+
     nonalcohol_deaths = replace_na(
       nonalcohol_deaths,
       0
     ),
-    
+
     aaf = case_when(
       total_deaths > 0 ~
         alcohol_deaths / total_deaths,
       TRUE ~ NA_real_
     ),
-    
+
     alcohol_pct = case_when(
       total_deaths > 0 ~
         aaf * 100,
       TRUE ~ NA_real_
     )
   ) |>
-  
+
   arrange(
     state,
     year,
@@ -708,11 +664,11 @@ nrow(fars_state_age_sex_tbl)
 ##  ====================================================================
 ##  CHAT GPT CREATED CODE THAT VALIDATES OUR NEW 2020-2021 OUTPUTS AGAINST CDC ARDI
 ##  GENERATED 10/7/26 TO HELP DOUBLE CHECK RESULTS, I COPY/PASTED OUR STATES MVC AAF OUTPUTS
-##  THEN HAD CHAT GENERATE THE CODE BY HARD CODING IN THOSE ESTIMATES AND COMPARING IT TO THE 
+##  THEN HAD CHAT GENERATE THE CODE BY HARD CODING IN THOSE ESTIMATES AND COMPARING IT TO THE
 ##  ABOVE CODE OUTPUT. IT IS EXPECTED THERE COULD BE MINIMAL DIFFERENCES (ROUNDING) OR MAYBE SLIGHTLY
 ##  BIGGER DIFFERENCES FROM CASE RECLASSIFICATIONS, ADDITIONS, REMOVALS
 ### =====================================================================
-# 
+#
 # 20. VALIDATE 2020-2021 AAFs AGAINST CDC ARDI
 #
 # Test states:
@@ -728,19 +684,19 @@ nrow(fars_state_age_sex_tbl)
 # 2020 and 2021 death counts and then calculate the pooled AAF.
 # =====================================================================
 
-
 # ---------------------------------------------------------------------
 # 20A. POOL OUR 2020-2021 ESTIMATES ####
 # ---------------------------------------------------------------------
 
 validation_2020_2021 <- fars_state_age_sex_tbl |>
   filter(
-    state %in% c(
-      "Rhode Island",
-      "North Carolina",
-      "New Mexico",
-      "Colorado"
-    ),
+    state %in%
+      c(
+        "Rhode Island",
+        "North Carolina",
+        "New Mexico",
+        "Colorado"
+      ),
     year %in% c(2020, 2021)
   ) |>
   group_by(
@@ -749,7 +705,6 @@ validation_2020_2021 <- fars_state_age_sex_tbl |>
     sex
   ) |>
   summarise(
-
     total_deaths = sum(
       total_deaths
     ),
@@ -784,7 +739,6 @@ validation_2020_2021 <- fars_state_age_sex_tbl |>
 # ---------------------------------------------------------------------
 
 cdc_aaf_2020_2021 <- tibble(
-
   state = rep(
     c(
       "Rhode Island",
@@ -818,7 +772,6 @@ cdc_aaf_2020_2021 <- tibble(
   ),
 
   cdc_aaf = c(
-
     # ================================================================
     # RHODE ISLAND
     # ================================================================
@@ -842,7 +795,6 @@ cdc_aaf_2020_2021 <- tibble(
     0.500,
     0.030,
     0.130,
-
 
     # ================================================================
     # NORTH CAROLINA
@@ -868,7 +820,6 @@ cdc_aaf_2020_2021 <- tibble(
     0.240,
     0.100,
 
-
     # ================================================================
     # NEW MEXICO
     # ================================================================
@@ -892,7 +843,6 @@ cdc_aaf_2020_2021 <- tibble(
     0.410,
     0.240,
     0.180,
-
 
     # ================================================================
     # COLORADO
@@ -955,55 +905,46 @@ cdc_aaf_agreement <- cdc_aaf_comparison |>
     state
   ) |>
   summarise(
-
     n_groups = sum(
       !is.na(our_aaf) &
-      !is.na(cdc_aaf)
+        !is.na(cdc_aaf)
     ),
 
-    mean_absolute_difference =
-      mean(
-        absolute_difference,
-        na.rm = TRUE
-      ),
+    mean_absolute_difference = mean(
+      absolute_difference,
+      na.rm = TRUE
+    ),
 
-    max_absolute_difference =
-      max(
-        absolute_difference,
-        na.rm = TRUE
-      ),
+    max_absolute_difference = max(
+      absolute_difference,
+      na.rm = TRUE
+    ),
 
-    correlation =
-      cor(
-        our_aaf,
-        cdc_aaf,
-        use = "complete.obs"
-      ),
+    correlation = cor(
+      our_aaf,
+      cdc_aaf,
+      use = "complete.obs"
+    ),
 
-    exact_to_2dp =
-      sum(
-        round(our_aaf, 2) ==
-          round(cdc_aaf, 2),
-        na.rm = TRUE
-      ),
+    exact_to_2dp = sum(
+      round(our_aaf, 2) == round(cdc_aaf, 2),
+      na.rm = TRUE
+    ),
 
-    within_01 =
-      sum(
-        absolute_difference <= .01,
-        na.rm = TRUE
-      ),
+    within_01 = sum(
+      absolute_difference <= .01,
+      na.rm = TRUE
+    ),
 
-    within_02 =
-      sum(
-        absolute_difference <= .02,
-        na.rm = TRUE
-      ),
+    within_02 = sum(
+      absolute_difference <= .02,
+      na.rm = TRUE
+    ),
 
-    within_05 =
-      sum(
-        absolute_difference <= .05,
-        na.rm = TRUE
-      ),
+    within_05 = sum(
+      absolute_difference <= .05,
+      na.rm = TRUE
+    ),
 
     .groups = "drop"
   )

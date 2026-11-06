@@ -53,3 +53,7 @@ temp/
 
 # Local Credentials - public data, but still
 creds/
+
+# Quarto temp files
+/.quarto/
+/*_files/
