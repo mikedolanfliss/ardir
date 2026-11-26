@@ -21,8 +21,8 @@ library(tidyverse)
 # TODO years should be variable. Need to make this a function
 # TODO save, and only re-download if not present
 
-print("Downloading fars for years [2010-2024] using rfars package") # if verbose
-fars_list <- rfars::get_fars(years = 2015:2024, proceed = TRUE) # 10 years are 100MB
+print("Downloading fars for years [2014-2025] using rfars package") # if verbose
+fars_list <- rfars::get_fars(years = 2014:2024, proceed = TRUE) # 10 years are 100MB # Data lag is slow.
 fars_list |> saveRDS("data/rfars_dl_list.rds")
 
 fars_person_tbl <- fars_list$flat |> # flat table has ~880k obs for 10y
@@ -59,13 +59,13 @@ fars_death_tbl = fars_person_tbl |>
 # NOTE above: imputing the fractional cause per crash is same as getting all the ways to deaths per imputation
 
 # 5. MAKE MVC ALC AAF TBL ####
-fars_death_tbl |> count(age_range, sex)
 rfars_mvc_aaf_tbl = fars_death_tbl |>   
   group_by(state, year, age_range, sex) |> 
-  summarize(n_total = n(), n_alc_att = sum(pct_alc_caused), .groups = "drop") |> 
+  summarize(n_total = n(), n_alc_att = sum(pct_alc_caused), .groups = "drop") |>   
   mutate(aaf_num = n_alc_att / n_total) |> 
+  complete(year, state, age_range, sex, fill = list(aaf_num = 0, n_alc_att = 0, n_total = 0)) |> 
   mutate(across(sex, str_to_lower)) |> 
-  mutate(cod_long = "Motor-vehicle traffic crashes") |> 
+  mutate(cod_long = "Motor-vehicle traffic crashes") |>   
   filter(!is.na(age_range)) |> filter(!is.na(sex)) |>
   filter(sex %in% c("female", "male")) # case complete counting
 rfars_mvc_aaf_tbl |> saveRDS("data/rfars_mvc_aaf_tbl.rds")  
