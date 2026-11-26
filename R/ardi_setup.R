@@ -117,7 +117,7 @@ assign_ardi_cods = function(cod_tbl, ardi_cod_lookup_tbl){
 }
 
 # MVC / FARS FUNCTIONS ####
-recode_mvc_age_group = function(x){  
+recode_mvc_age_group = function(x){    
   age_tbl = tribble(
     ~age, ~age_group,
     0:14, "0-14",
@@ -128,8 +128,9 @@ recode_mvc_age_group = function(x){
     45:54, "45-54",     
     55:64, "55-64",     
     65:120, "65+",
-    NA_integer_, NA_character_,
-  ) |> unnest(age)
+    NA_integer_, NA_character_) |> 
+    mutate(age_group = age_group |> ordered()) |> #  could |> forcats::fct_explicit_na(), but usually want to drop
+    unnest(age)
   
   tbl_to_return = tibble(age = x) |> left_join(age_tbl)
   # TODO if (verbose)... can print the above table
