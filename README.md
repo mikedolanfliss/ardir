@@ -2,35 +2,42 @@
 Calculate Alcohol Related Disease Impact (ARDI) in R. Pronounced "Ardy-Arr"
 
 # Notes / Current State:
-Intro paragraph here about the CSTE subcommittee and the sunset (temp we hope) of the Alcohol team. SAS to R, etc.
+
+Using the pre-packaged data and functions in this package, we aim to bring a robust ARDI calculation down to a few dozen lines of easy to maintain code for epidemiologists with death data in hand.
 
 Calculating ARDI is a multi-step process - one this package aims to make as painless and flexible as possible. Here are those steps:
+
 ![ARDI Calculation Flow Diagram](https://lucid.app/publicSegments/view/f0594624-f193-4705-9efc-ee0f18be9412/image.png)
-Status: ✅ ok / ready | ⚠️ WIP | ❌ Not working | [more icons](https://gist.github.com/rxaviers/7360908)]
 
+## Prepare Death Data 
+*(the small step)*
 
-First, the easy step: **prepare your death data**.
+**Deaths** (1|✅): ARDI calculations require using your own death records - or aggregate tables. Required fields are (a) primary cause of death (hereafter CODs) ICD-10 codes (e.g. ACME), (b) ages, and (c) sex. As ARDI AAFs are sex- and age-specific, users must supply their own table; national data at this level of aggregation is only available through a restricted data request. (*Workgroup / author considering this for the future*).
 
-1. ✅ **Deaths**: ARDI calculations require death records - or aggregate tables - that include: (a) primary cause of death (ACME) ICD-10 codes, (b) ages States need to bring their own 
-2. ✅ **Alcohol-related CODs**: Retrieve a table of ARDI CoDs from an online source using fetch_ardi_cod_tbl(). Use that table with assign_ardi_cods() to efficiently tag deaths based on their COD-, age-, and sex-specific case definitions.
+**Alcohol-related CODs** (2|✅): Retrieve a table of ARDI CoDs from an online source using `fetch_ardi_cod_tbl()`. Use that table with `assign_ardi_cods()` to efficiently tag deaths based on their COD-, age-, and sex-specific case definitions. A few lines of code will add the ARDI CODs to each of your death records.
 
-Next the hard step: **Gather and calculate** alcohol-attributable fractions.
+## Gather and calculate alcohol-attributable fractions.
+*(the big step)*
 
-**Direct AAFs** come from a table of literature sources:
+**Direct AAFs** come from a table of literature sources and direct calculation using public health data.
 
-3. **Direct AAFs**: Retrieve a table of direct AAFs (derived from literature) from an online source. 
+**Literature AAFs** (3|✅) have been prepared in a machine readable table. Use `fetch_direct_aaf_tbl()` to get them. Literature AAFs can be replaced locally - e.g. some states may wish to calculate alcohol involvement in violent deaths (VDRS) or overdoses (SUDORS) using their local data; the literature AAF table is easy to modify.
 
-**Indirect AAFs** must be calculated come from a table of literature sources
+**MVC AAFs** (4|✅) are pulled from NHTSA FARS, currently by using the [rfars](https://github.com/s87jackson/rfars) package. The MVC AAF table is pre-calculated and accessible to you using `get_mvc_aaf_tbl()`. If you need to refresh or modify it, use the `refresh_fars_person_tbl` or `make_mvc_aaf_tbl` functions. The `Can_cause_crash` function defines what crash positions (e.g. driver, cyclists, pedestrians) are allowed to "cause" a crash when their BAC - or imputed BAC - is above 0.08.
 
-4. **Prevalence**: 
-5. **Risk Ratios**:
-6. **Indirect AAFs**
-7. AAF Table
-8. % Alcohol attributable per death
+**Indirect AAFs** must be calculated using (a) prevalence data on low, medium, and high drinking habits and (b) risk ratios (almost always increased risk) of drinking a table of literature sources.
 
-Lastly, **combine and report** as you like!
+**Prevalence** (5|⚠️) data on alcohol consumption habits is drawn from the Behavior Risk Factor Surveillance Survey (BRFSS). The table This works, but is using currently using highly simplified alcohol consumption prevalance data from the BRFSS aggregate API. This needs work and discussion.
 
-*MDF todo - could directly diagram from lucid*
+**Risk Ratios** (6|✅): Risk ratios, drawn from literature, can be downloaded and pivoted using `fetch_rr_wide_tbl` and `pivot_rr_tbl_long`. (*Many citations are old; workgroup / author considering light revisions*).
+
+❌ **MDF note: where the heck is the price data in this? Womp.**
+
+Lastly, the direct (7|✅) & indirect (8|✅) AAFs are combined into a single AAF table (9|✅), applied to the death data, and **combined and reported** as you like! (*Works, but a little awkward in code. MDF to revise*).
+
+All in all, the goal is to bring ARDI calculations for epidemiolog
+
+*Status: ✅ ok / ready | ⚠️ WIP | ❌ Not working | [more icons](https://gist.github.com/rxaviers/7360908)]*
 
 # Relevant URLs:
 - [CDC ARDI](https://www.cdc.gov/alcohol/ardi/) - has been (temporarily we hope) removed
@@ -43,3 +50,6 @@ Consumption: National, State, and Regional Trends, 1977–2022 (pub Aug 2024)
 # Articles
 - [Esser et al. (2022)](https://pubmed.ncbi.nlm.nih.gov/35040769/) - Central article on general method.
 - More to come...
+
+# Background
+Background paragraph here about the CSTE subcommittee and the sunset (temp we hope) of the Alcohol team. SAS to R, etc.
