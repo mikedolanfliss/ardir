@@ -5,7 +5,7 @@ Calculate Alcohol Related Disease Impact (ARDI) in R. Pronounced "Ardy-Arr"
 Intro paragraph here about the CSTE subcommittee and the sunset (temp we hope) of the Alcohol team. SAS to R, etc.
 
 Calculating ARDI is a multi-step process - one this package aims to make as painless and flexible as possible. Here are those steps:
-![ARDI Calculation Flow Diagram](https://lucid.app/publicSegments/view/bdd46160-2c91-4e17-b8f9-5bfd4e908639/image.png){width=600 height=250}
+![ARDI Calculation Flow Diagram](https://lucid.app/publicSegments/view/f0594624-f193-4705-9efc-ee0f18be9412/image.png)
 Status: ✅ ok / ready | ⚠️ WIP | ❌ Not working | [more icons](https://gist.github.com/rxaviers/7360908)]
 
 
