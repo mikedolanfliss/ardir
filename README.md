@@ -1,15 +1,16 @@
 # ardir
 Calculate Alcohol Related Disease Impact (ARDI) in R. Pronounced "Ardy-Arr"
 
-# Notes / Current State:
-
 Using the pre-packaged data and functions in this package, we aim to bring a robust ARDI calculation down to a few dozen lines of easy to maintain code for epidemiologists with death data in hand.
+
+# Workflow 
+*current state*
 
 Calculating ARDI is a multi-step process - one this package aims to make as painless and flexible as possible. Here are those steps:
 
 ![ARDI Calculation Flow Diagram](https://lucid.app/publicSegments/view/f0594624-f193-4705-9efc-ee0f18be9412/image.png)
 
-## Prepare Death Data 
+## Prepare death data 
 *(the small step)*
 
 **Deaths** (1|✅): ARDI calculations require using your own death records - or aggregate tables. Required fields are (a) primary cause of death (hereafter CODs) ICD-10 codes (e.g. ACME), (b) ages, and (c) sex. As ARDI AAFs are sex- and age-specific, users must supply their own table; national data at this level of aggregation is only available through a restricted data request. (*Workgroup / author considering this for the future*).
