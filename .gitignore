@@ -57,3 +57,4 @@ creds/
 # Quarto temp files
 /.quarto/
 /*_files/
+*.vdoc.*
