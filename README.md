@@ -33,9 +33,9 @@ Calculating ARDI is a multi-step process - one this package aims to make as pain
 
 ❌ **MDF note: where the heck is the price data in this? Womp.**
 
-Lastly, the direct (7|✅) & indirect (8|✅) AAFs are combined into a single AAF table (9|✅), applied to the death data, and **combined and reported** as you like! (*Works, but a little awkward in code. MDF to revise*).
+## Combine and report!
 
-All in all, the goal is to bring ARDI calculations for epidemiolog
+Lastly, the direct (7|✅) & indirect (8|✅) AAFs are combined into a single AAF table (9|✅), flattened to a single number (most often between 0 and 1), and applied to the death records (10|✅). These death records are then yours to aggregate any number of ways - by direct or indirect causes, by groups of CODs, in total, etc.  (*Works, but a little awkward in code. MDF to revise*; *Some helper functions - or maybe just vignettes - may be helpful for most common tables*).
 
 *Status: ✅ ok / ready | ⚠️ WIP | ❌ Not working | [more icons](https://gist.github.com/rxaviers/7360908)]*
 
