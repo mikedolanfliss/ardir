@@ -4,7 +4,26 @@ Calculate Alcohol Related Disease Impact (ARDI) in R. Pronounced "Ardy-Arr"
 # Notes / Current State:
 Intro paragraph here about the CSTE subcommittee and the sunset (temp we hope) of the Alcohol team. SAS to R, etc.
 
+![ARDI Calculation Flow Diagram](diagrams/Alcohol%20-%20ARDI%20R%20Rebuild%20-%20Flow%20Diagram.png)
+Status: ✅ ok / ready | ⚠️ WIP | ❌ Not working | [more icons](https://gist.github.com/rxaviers/7360908)]
 
+First, **prepare your death data**.
+
+1. ✅ **Deaths**: ARDI calculations require death records - or aggregate tables - that include: (a) primary cause of death (ACME) ICD-10 codes, (b) ages States need to bring their own 
+2. **Alcohol-related CoDs**: The X function
+
+**Gather and calculate** alcohol-attributable fractions (direct and indirect).
+
+3. **Direct AAFs**: 
+4. **Prevalence**: 
+5. **Risk Ratios**:
+6. **Indirect AAFs**
+7. AAF Table
+8. % Alcohol attributable per death
+
+Lastly, **combine and report** as you like!
+
+*MDF todo - could directly diagram from lucid*
 
 # Relevant URLs:
 - [CDC ARDI](https://www.cdc.gov/alcohol/ardi/) - has been (temporarily we hope) removed

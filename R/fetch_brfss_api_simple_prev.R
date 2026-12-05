@@ -13,6 +13,7 @@ brfss_alcohol_question_tbl = brfss_request_url |>
   str_replace("YOUR_APP_TOKEN", read_csv("creds/cred_tbl.csv") |> pull(app_token)) |> 
   read_csv()
 brfss_alcohol_question_tbl |> saveRDS("data/brfss_alcohol_question_tbl.rds")
+brfss_alcohol_question_tbl = readRDS("data/brfss_alcohol_question_tbl.rds")
 # brfss_alcohol_question_tbl = readRDS("data/brfss_alcohol_question_tbl.rds")
 
 brfss_alcohol_question_tbl |> count(year)

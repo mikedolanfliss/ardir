@@ -8,6 +8,7 @@ source("R/ardi_setup.R")
 death_tbl = create_synth_death_data(1000000) |> # Create 1M fake records
   mutate(year = sample(2020:2025, size = n(), replace = T)) |> 
   arrange(year)
+# TODO consider some NC influenced synthetic data.
 
 ## B) Load & join AA CoD classification table ####
 ardi_cod_lookup_tbl = fetch_ardi_cod_tbl() # Retrieve from online / TODO Testing
@@ -24,7 +25,8 @@ death_aaf_tbl2 = death_aaf_tbl |> left_join(aaf_direct_tbl) |> replace_na(list(d
 ## B) Join direct MVC AAFs ####
 # TODO: Demonstrate REPLACING these better MVC AAFs instead of adding.
 # TODO: check if new FARS code generates this same structure
-mvc_aaf_tbl = readRDS("data/mvc_aaf_tbl.rds") |>   # TODO wrap this in a nicer function
+# TODO make vignette
+nc_mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
   filter(state == "North Carolina") |> 
   expand_age_range() |> 
   filter(year == max(year)) |> 

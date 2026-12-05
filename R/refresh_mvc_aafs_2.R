@@ -17,71 +17,107 @@
 source("R/ardi_setup.R")
 library(tidyverse)
 
-# 1. LOAD FARS PERSON DATA ####
-# TODO years should be variable. Need to make this a function
-# TODO save, and only re-download if not present
+# refresh_fars_person_tbl = function(state)
+# prepare_fars_person_tbl
 
-print("Downloading fars for years [2014-2025] using rfars package") # if verbose
-fars_list <- rfars::get_fars(years = 2014:2024, proceed = TRUE) # 10 years are 100MB # Data lag is slow.
-fars_list |> saveRDS("data/rfars_dl_list.rds")
+# Small helper function, make externally available
+can_cause_crash = function(x){
+  x |> str_detect("Driver|[C|c]yclist|Pedestrian|Personal Conveyance")
+}
 
-fars_person_tbl <- fars_list$flat |> # flat table has ~880k obs for 10y
-  select(
-    st_case, year, state, # place and time identifiers
-    veh_no, per_no, # vehicle and person numbers
-    age, sex, # demographics
-    per_typ, # crash position
-    inj_sev, # injury severity
-  p1:p10) |> # person imputations for alcohol involvement
-  as_tibble()
+# TODO - may consider filling to current year
+  # TODO - try to determine valid years and error on request
+  # TODO - could use states or years parameters here. Just DL and save everything for now.
+  # TODO - quiet or verbose
+refresh_fars_person_tbl = function(){  
+  print("Downloading fars for years [2014-2025] using rfars package")
+  fars_list <- rfars::get_fars(years = 2015:2024, proceed = TRUE) # 10 years are 100MB / data lag is slow. M
 
-# 2. ...PIVOT TO LONG CRASH-IMPUTATION ####
-fars_crash_mi_tbl = fars_person_tbl |> # One row per person... 
-  select(year, state, st_case, matches("^p[0-9]{1,2}")) |> 
-  pivot_longer(cols = matches("^p[0-9]{1,2}"), names_to = "mi_num", values_to = "mi_bac") |> # ... to one row per person-imputation...  
-  group_by(year, state, st_case, mi_num) # ...to one row per crash-imputation
+  fars_person_tbl <- fars_list$flat |> # flat table has ~880k obs for 10y
+    select(
+      st_case, year, state, # place and time identifiers
+      veh_no, per_no, # vehicle and person numbers
+      age, sex, # demographics
+      per_typ, # crash position
+      inj_sev, # injury severity
+    p1:p10) |> # person imputations for alcohol involvement
+    as_tibble() |> 
+    mutate(per_can_cause_crash = per_typ |> can_cause_crash()) # immediately classify positions  
+  
+  print("Writing person tbl FARS to data folder")
+  fars_person_tbl |> saveRDS("data/FARS/rfars_person_tbl.rds")
+  
+  return(fars_person_tbl)  
+}
 
-# 3. SUMMARIZE TO CRASH ####
-fars_crash_summary_tbl = fars_crash_mi_tbl |> 
-  summarize(any_alc_caused = any(mi_bac >= 8, na.rm = T)) |> # 8 = 0.08 g/dL BAC (range 0 to 94 = 0.94 g/DL BAC)    
-  group_by(year, state, st_case) |> 
-  summarize(pct_alc_caused = mean(any_alc_caused, na.rm = T)) # per-crash imptuation avg of alc_caused crash (0-100%)
+make_mvc_aaf_tbl = function(fars_person_tbl = NULL){
+  if(is.null(fars_person_tbl)){
+    print("Reading existing / local rfars person tbl")
+    fars_person_tbl = readRDS("data/FARS/rfars_person_tbl.rds")
+  }
+  # TODO if not null, check for expected variables
 
-# 4. JOIN CRASH CAUSE RESULTS TO DEATHS ####
-fars_death_tbl = fars_person_tbl |>
-  filter(inj_sev == "Fatal Injury (K)") |> 
-  left_join(fars_crash_summary_tbl) |> # adds the alc cause % of the crash
-  mutate(age_int = case_when(
-    as.character(age) == "Less than One Year" ~ 0, 
-    str_detect(as.character(age),"^\\d+ Years?$") ~ as.integer(str_extract(as.character(age),"\\d+")),
-    TRUE ~ NA_integer_)) |> 
-  mutate(age_range = age_int |> recode_mvc_age_group())
-# NOTE above: imputing the fractional cause per crash is same as getting all the ways to deaths per imputation
+  # Tidy people-wide to 1 row per crash/imputation
+  fars_crash_mi_tbl = fars_person_tbl |>
+    filter(per_typ |> str_detect("Driver|[C|c]yclist|Pedestrian|Personal Conveyance")) |> # Filter to "causal positions"
+    select(year, state, st_case, per_typ, matches("^p[0-9]{1,2}")) |> 
+    pivot_longer(cols = matches("^p[0-9]{1,2}"), names_to = "mi_num", values_to = "mi_bac") |> # ... to one row per person-imputation...  
+    group_by(year, state, st_case, mi_num) # ...to one row per crash-imputation  
 
-# 5. MAKE MVC ALC AAF TBL ####
-rfars_mvc_aaf_tbl = fars_death_tbl |>   
-  group_by(state, year, age_range, sex) |> 
-  summarize(n_total = n(), n_alc_att = sum(pct_alc_caused), .groups = "drop") |>   
-  mutate(aaf_num = n_alc_att / n_total) |> 
-  complete(year, state, age_range, sex, fill = list(aaf_num = 0, n_alc_att = 0, n_total = 0)) |> 
-  mutate(across(sex, str_to_lower)) |> 
-  mutate(cod_long = "Motor-vehicle traffic crashes") |>   
-  filter(!is.na(age_range)) |> filter(!is.na(sex)) |>
-  filter(sex %in% c("female", "male")) # case complete counting
-rfars_mvc_aaf_tbl |> saveRDS("data/rfars_mvc_aaf_tbl.rds")  
+  # Combine imputations - 1 row per crash, % alc caused
+  fars_crash_summary_tbl = fars_crash_mi_tbl |> #Tidy to one row per crash
+    summarize(any_alc_caused = any(mi_bac >= 8, na.rm = T)) |> # 8 = 0.08 g/dL BAC (range 0 to 94 = 0.94 g/DL BAC)    
+    group_by(year, state, st_case) |> 
+    summarize(pct_alc_caused = mean(any_alc_caused, na.rm = T)) # per-crash imptuation avg of alc_caused crash (0-100%)
+
+  # Combine alc-crash % to people deaths
+  fars_death_tbl = fars_person_tbl |>
+    filter(inj_sev == "Fatal Injury (K)") |> 
+    left_join(fars_crash_summary_tbl) |> # adds the alc cause % of the crash
+    mutate(age_int = case_when(
+      as.character(age) == "Less than One Year" ~ 0, 
+      str_detect(as.character(age),"^\\d+ Years?$") ~ as.integer(str_extract(as.character(age),"\\d+")),
+      TRUE ~ NA_integer_)) |> 
+    mutate(age_range = age_int |> recode_mvc_age_group())
+
+  rfars_mvc_aaf_tbl = fars_death_tbl |>
+    group_by(state, year, age_range, sex) |> 
+    summarize(n_total = n(), n_alc_att = sum(pct_alc_caused), .groups = "drop") |>   
+    mutate(aaf_num = n_alc_att / n_total) |> 
+    complete(year, state, age_range, sex, fill = list(aaf_num = 0, n_alc_att = 0, n_total = 0)) |> 
+    mutate(across(sex, str_to_lower)) |> 
+    mutate(cod_long = "Motor-vehicle traffic crashes") |>   
+    filter(!is.na(age_range)) |> filter(!is.na(sex)) |>
+    filter(sex %in% c("female", "male")) # case complete counting
+
+  print("Writing rfars MVC AAF tbl data/FARS folder")
+  rfars_mvc_aaf_tbl |> saveRDS("data/FARS/rfars_mvc_aaf_tbl.rds")  
+
+  return(rfars_mvc_aaf_tbl)
+}
+
+get_mvc_aaf_tbl = function(){
+  # TODO could filter states or years here
+  rfars_mvc_aaf_tbl = readRDS("data/FARS/rfars_mvc_aaf_tbl.rds")  
+  return(rfars_mvc_aaf_tbl)
+}
+
+
+# TODO make vignette
+fars_person_tbl = refresh_fars_person_tbl() # a few minutes to refresh
+mvc_aaf_tbl = make_mvc_aaf_tbl(fars_person_tbl) # ... or use your own FARS person table. Though this uses imputations
+get_mvc_aaf_tbl() # Get MVC AAF tbl from storage
 
 # TODO MDF functionalize these above processes to give more control.
 
 # TESTING ####
 ## vs. prior calculations ####
-mvc_aaf_tbl = readRDS("data/mvc_aaf_tbl.rds")
-rfars_mvc_aaf_tbl = readRDS("data/rfars_mvc_aaf_tbl.rds")
-mvc_aaf_tbl
-rfars_mvc_aaf_tbl
+mvc_aaf_tbl = readRDS("data/mvc_aaf_tbl.rds") # went back to 2010
+rfars_mvc_aaf_tbl = readRDS("data/FARS/rfars_mvc_aaf_tbl.rds") # 2015 forward
 
-fars_method_compare_tbl = rfars_mvc_aaf_tbl |> 
-  left_join(mvc_aaf_tbl |> 
-    rename_with(.cols = c(total_n, aaf_num, n_alc_att), .fn = \(x){str_glue("v1_{x}")})) |> 
+fars_method_compare_tbl = mvc_aaf_tbl |> 
+  rename_with(.cols = c(total_n, aaf_num, n_alc_att), .fn = \(x){str_glue("v1_{x}")}) |> 
+  left_join(rfars_mvc_aaf_tbl) |> 
   group_by(state, year) |> 
   summarize(across(where(is.numeric), sum), .groups = "drop") |> 
   mutate(aaf_num = n_alc_att / n_total, v1_aaf_num = v1_n_alc_att / v1_total_n)
@@ -94,3 +130,4 @@ ggplot(fars_method_compare_tbl, aes(x = year))+
   labs(title = "FARS-based MVC AAFs: V2 vs V1",
     subtitle = "V2 (w imputation) in dark blue, V1 (no imputation) in light blue")
 ggsave("testing/MVC AAFs - V2 vs V1 - Nov 2026.png")
+
