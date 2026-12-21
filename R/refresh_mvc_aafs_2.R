@@ -1,5 +1,5 @@
-# NOTES: ####
-## Alcohol-involved crash definition: ####
+# NOTES: 
+## Alcohol-involved crash definition:
 # Crash is alcohol-involved when at least one person (occupant or non-occupant) with a
 # person's BAC multiple-imputation value (P1:P10) has BAC >= 0.08 g/dL. Note this is 
 # different than CDC's previous code.
@@ -19,6 +19,8 @@ library(tidyverse)
 
 # refresh_fars_person_tbl = function(state)
 # prepare_fars_person_tbl
+
+# MVC / FARS FUNCTIONS ####
 
 # Small helper function, make externally available
 can_cause_crash = function(x){
@@ -98,19 +100,21 @@ make_mvc_aaf_tbl = function(fars_person_tbl = NULL){
 
 get_mvc_aaf_tbl = function(){
   # TODO could filter states or years here
+  # TODO Think about where to store / access this data in the package.
   rfars_mvc_aaf_tbl = readRDS("data/FARS/rfars_mvc_aaf_tbl.rds")  
   return(rfars_mvc_aaf_tbl)
 }
 
+# CALCULATE FARS MVC AAF TABLE ####
 
-# TODO make vignette
 fars_person_tbl = refresh_fars_person_tbl() # a few minutes to refresh
 mvc_aaf_tbl = make_mvc_aaf_tbl(fars_person_tbl) # ... or use your own FARS person table. Though this uses imputations
-get_mvc_aaf_tbl() # Get MVC AAF tbl from storage
+get_mvc_aaf_tbl() # Get MVC AAF tbl (from storage)
 
-# TODO MDF functionalize these above processes to give more control.
 
 # TESTING ####
+# TODO Break out into a throw-away (?) script?
+# TODO maybe - a quarto report of the current FARS AAFs? With a function to make it after a refresh?
 ## vs. prior calculations ####
 mvc_aaf_tbl = readRDS("data/mvc_aaf_tbl.rds") # went back to 2010
 rfars_mvc_aaf_tbl = readRDS("data/FARS/rfars_mvc_aaf_tbl.rds") # 2015 forward

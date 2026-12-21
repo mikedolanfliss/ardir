@@ -43,5 +43,6 @@ niaaa_report_tbl = tibble(page_num = 1:length(niaaa_report_list)) |>
 niaaa_report_tbl
 niaaa_report_tbl |> count(state)
 niaaa_report_tbl |> write_csv("data/niaaa_report_tbl.csv")
+# niaaa_report_tbl <- read_csv("data/niaaa_report_tbl.csv")
 niaaa_report_tbl |> saveRDS("data/niaaa_report_tbl.rds")
 niaaa_report_tbl = readRDS("data/niaaa_report_tbl.rds")

@@ -38,6 +38,7 @@ rr_tbl = fetch_rr_wide_tbl() |> pivot_rr_tbl_long()
 brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_tbl.rds") |> 
   filter(state == "North Carolina") |> 
   filter(year == max(year))
+# TODO MDF I'm not using the NIAAA adjustment of this BRFSS estimate yet.
 indirect_aaf_tbl = calc_indirect_aaf(rr_tbl, brfss_alcohol_prev_tbl)
 indirect_aaf_tbl |> select(cod_long = cause, year, sex, indirect_total_aaf, indirect_excess_aaf)
 

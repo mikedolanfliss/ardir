@@ -26,13 +26,11 @@ Calculating ARDI is a multi-step process - one this package aims to make as pain
 
 **MVC AAFs** (4|✅) are pulled from NHTSA FARS, currently by using the [rfars](https://github.com/s87jackson/rfars) package. The MVC AAF table is pre-calculated and accessible to you using `get_mvc_aaf_tbl()`. If you need to refresh or modify it, use the `refresh_fars_person_tbl` or `make_mvc_aaf_tbl` functions. The `Can_cause_crash` function defines what crash positions (e.g. driver, cyclists, pedestrians) are allowed to "cause" a crash when their BAC - or imputed BAC - is above 0.08.
 
-**Indirect AAFs** must be calculated using (a) prevalence data on low, medium, and high drinking habits and (b) risk ratios (almost always increased risk) of drinking a table of literature sources.
+**Indirect AAFs** must be calculated using (a) prevalence data on low, medium, and high drinking habits and (b) risk ratios (almost always increased risk) of drinking a table of literature sources. 
 
-**Prevalence** (5|⚠️) data on alcohol consumption habits is drawn from the Behavior Risk Factor Surveillance Survey (BRFSS). The table This works, but is using currently using highly simplified alcohol consumption prevalance data from the BRFSS aggregate API. This needs work and discussion.
+**Prevalence** (5|⚠️) data on alcohol consumption habits is drawn from the Behavior Risk Factor Surveillance Survey (BRFSS). The table works, but is using currently using highly simplified alcohol consumption prevalance data from the BRFSS aggregate API. BRFSS average daily alcohol consumption should be scaled up so total reported consumption = 73% of NIAAA per capita alcohol sales- 73%, not 100%, to account for spillage, waste, non-resident purchases, unrecorded consumtion, etc.; NIAAA rescale isn't included  (❌) yet. Prevalence needs improvement next. 
 
 **Risk Ratios** (6|✅): Risk ratios, drawn from literature, can be downloaded and pivoted using `fetch_rr_wide_tbl` and `pivot_rr_tbl_long`. (*Many citations are old; workgroup / author considering light revisions*).
-
-❌ **MDF note: where the heck is the price data in this? Womp.**
 
 ## Combine and report!
 
