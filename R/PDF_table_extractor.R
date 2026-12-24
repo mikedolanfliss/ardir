@@ -46,3 +46,9 @@ niaaa_report_tbl |> write_csv("data/niaaa_report_tbl.csv")
 # niaaa_report_tbl <- read_csv("data/niaaa_report_tbl.csv")
 niaaa_report_tbl |> saveRDS("data/niaaa_report_tbl.rds")
 niaaa_report_tbl = readRDS("data/niaaa_report_tbl.rds")
+
+# TODO - Consider an over-all date status report. Consider projecting into the future to allow death calculations of current year at least.
+# Consider trend forward
+
+# See this AI prompt for a draft breakdown
+# https://www.google.com/search?q=how+is+niaaa+data+used+in+ardi+calculations&rlz=1C1ONGR_enUS1058US1058&oq=how+is+niaaa+data+used+in+ardi+calculations&gs_lcrp=EgZjaHJvbWUyBggAEEUYOTIHCAEQIRigATIHCAIQIRigATIHCAMQIRigAdIBCDU1MzhqMGo3qAIIsAIB8QUwZ6qMSUoPbQ&sourceid=chrome&source=chrome.ob&ie=UTF-8&mstk=AUtExfAVKDQSzAtKwPT1GDmupgakgQZMGlKO2oxN8f0mtSSkNRkzWTgbLtxlL9bBC7ZPPJTJWhraezcCeeK8ZOB7i1_HW69r4KRqdtH-3hfGkRmHgmJk1rbq8RPPtTaDTacfyoyILB-vRlHR9uBqoseAuxgxLj6KwXZn9hA&csuir=1&udm=50&aioh=3&aep=154&atvm=2&mtid=K4woa-rvLfvf5NoPw6GtoAc#aof=1

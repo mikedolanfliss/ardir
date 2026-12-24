@@ -34,8 +34,8 @@ nc_mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
 death_aaf_tbl3 = death_aaf_tbl2 |> left_join(mvc_aaf_tbl) |> replace_na(list(mvc_aaf_num = 0))
 
 # THIRD: Create / join indirect (RRs/prevalence) AAFs  ####
-rr_tbl = fetch_rr_wide_tbl() |> pivot_rr_tbl_long()
-brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_tbl.rds") |> 
+rr_tbl = fetch_rr_wide_tbl() |> pivot_rr_tbl_long() # TODO could change to a parameter on "get rr table", e.g. tidy = T = long/tidy
+brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_tbl.rds") |> # TODO this needs a prevalence type.
   filter(state == "North Carolina") |> 
   filter(year == max(year))
 # TODO MDF I'm not using the NIAAA adjustment of this BRFSS estimate yet.
