@@ -2,10 +2,14 @@ library(tidyverse)
 library(tictoc) # For timing
 library(brfssdata) # For BRFSS
 library(srvyr)
+library(tidycensus)
 # tidycensus for state FIPS
 
 # QUESTIONS
 # - Calc DRNKDY/WEK/MO seem msising in later years. Where are they? What are they used for?
+# - why drop territories? 66 72 78
+
+us_fips_tbl = tidycensus::fips_codes |> distinct(state, state_code)
 
 # Critical BRFSS variables (from CDC instructions)
 # _STATE SEX AGE _AGE80 _AGEG5YR ALCDAY5 AVEDRNK2 DRNK3GE5 MAXDRNKS _LLCPWT DRNKANY5 DROCDY3_ _RFBING5 _DRNKDY4 _DRNKWEK _DRNKMO4 _RFDRHV4 _RFDRHV5;
@@ -13,6 +17,7 @@ brfss_var_regex = c("_STATE", "SEX", "_AGE80", "_AGEG5YR", "ALCDAY", "AVEDRNK", 
 # Dropped AGE and DRNKDY/WEK/MO and "RFDRHV", "RFDRHV" for now (?)
 
 map(brfss_var_regex, brfss_vars)
+# TODO For QC, spit out some of this table cross walk to a quarto, perhaps
 brfss_vars("SEX") |> print(n=Inf)
 
 brfss_correct_year_vars = function(var_tbl, find_year, find_var, replace_var){  
@@ -56,7 +61,15 @@ brfss_data_tbl = brfss_data_nest_tbl |>
   mutate(data = map(data, \(x){x |> rename_with(\(x) {x |> str_remove_all("[0-9]$")})})) |> 
   select(data) |> unnest(data)
 
+# Drop territories and join state name abbr
+brfss_data_tbl = brfss_data_tbl |> 
+  rename(state_code = state) |> 
+  filter(!(state_code %in% c(66, 72, 78))) |> # Drop Guam, PR, Virgin Islands
+  left_join(us_fips_tbl |> mutate(state_code = state_code |> as.numeric())) |> 
+  select(-state_code)
+
 # STEP 2: CALCULATE DRINKING ####
+
 ## 2A Two alc vars ####
 brfss_data_tbl = brfss_data_tbl |> 
   mutate(prop_drink_days = case_when( # 777, 888, 999?
@@ -84,7 +97,7 @@ brfss_data_tbl = brfss_data_tbl |> mutate(drinks_per_day_self_report = prop_drin
 ## 2D Weighted drinks per day ####
 #  Based on BRFSS upweighting to 73% of national per capita (?) alcohol sales
 brfss_data_tbl = brfss_data_tbl |> mutate(drinks_per_day = drinks_per_day_self_report * 2.3166)
-
+brfss_data_tbl |> count(state)
 # STEP 3: Prevalence estimates (muliple groups) ####
 # /***************************************************************/
 # 1. Standardized cut-points
@@ -117,11 +130,11 @@ brfss_data_tbl = brfss_data_tbl |> mutate(drinks_per_day = drinks_per_day_self_r
 ## J. Zhao - Men - 20+ (Coronary heart disease)
 ## K. Zhao - Women - 20+ (Coronary heart disease)
 
-make_brfss_prev_tbl = function(brfss_tbl, method_name, sexes, ages, cut_breaks, cut_include_right){
+make_brfss_prev_tbl = function(brfss_tbl, prev_type, sexes, ages, cut_breaks, cut_include_right){
   # Add cuts
   this_brfss_tbl = brfss_tbl |> 
     filter(age8 %in% ages, sex %in% sexes) |> 
-    mutate(alc_group = drinks_per_day |> cut(breaks = cut_breaks, labels = c("abstain", "low", "med", "high"), right = cut_include_right))
+    mutate(alc_group = drinks_per_day |> cut(breaks = cut_breaks, labels = c("abstain", "low", "medium", "high"), right = cut_include_right))
 
   # Make US table
   us_tbl = this_brfss_tbl |>     
@@ -129,27 +142,48 @@ make_brfss_prev_tbl = function(brfss_tbl, method_name, sexes, ages, cut_breaks, 
     count(wt = llcpwt) |> 
     group_by(sex, year) |> 
     mutate(total = sum(n), prev = n/total) |> 
-    mutate(method = method_name) |>
+    mutate(prev_type = prev_type) |>
     mutate(state = "US") |> 
-    select(method, state, year, alc_group, everything())
+    select(prev_type, state, year, alc_group, everything())
   
-  # state_tbl = brfss_tbl
-  prev_tbl = us_tbl
+  state_tbl = this_brfss_tbl |>     
+    group_by(state, sex, alc_group, year) |> 
+    count(wt = llcpwt) |> 
+    group_by(state, sex, year) |> 
+    mutate(total = sum(n), prev = n/total) |> 
+    mutate(prev_type = prev_type) |>    
+    select(prev_type, state, year, alc_group, everything())
+
+  prev_tbl = bind_rows(us_tbl, state_tbl)
+
   return(prev_tbl)
 }
 
 prev_tbl = bind_rows(
-  make_brfss_prev_tbl(brfss_data_tbl, "Standard 20+", "Male", 20:120, cut_breaks = c(-0.01, 0, 2, 4, 70), cut_include_right = T),
-  make_brfss_prev_tbl(brfss_data_tbl, "Standard 20+", "Female", 20:120, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
-  make_brfss_prev_tbl(brfss_data_tbl, "Standard 20-64", "Male", 20:64, cut_breaks = c(-0.01, 0, 2, 4, 70), cut_include_right = T),
-  make_brfss_prev_tbl(brfss_data_tbl, "Standard 20-64", "Female", 20:64, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
-  make_brfss_prev_tbl(brfss_data_tbl, "Standard 18-44 F", "Female", 20:120, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
+  make_brfss_prev_tbl(brfss_data_tbl, "Standardized 20+", "Male", 20:120, cut_breaks = c(-0.01, 0, 2, 4, 70), cut_include_right = T),
+  make_brfss_prev_tbl(brfss_data_tbl, "Standardized 20+", "Female", 20:120, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
+  make_brfss_prev_tbl(brfss_data_tbl, "Standardized 20-64", "Male", 20:64, cut_breaks = c(-0.01, 0, 2, 4, 70), cut_include_right = T),
+  make_brfss_prev_tbl(brfss_data_tbl, "Standardized 20-64", "Female", 20:64, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
+  make_brfss_prev_tbl(brfss_data_tbl, "Standardized 18-44", "Female", 20:120, cut_breaks = c(-0.01, 0, 1, 2, 70), cut_include_right = T),
   make_brfss_prev_tbl(brfss_data_tbl, "Corrao 20+", c("Male","Female"), 20:120, cut_breaks = c(-0.01, 0.1, 1.8, 3.6, 70), cut_include_right = F),
   make_brfss_prev_tbl(brfss_data_tbl, "English 20+", "Male", 20:120, cut_breaks = c(-0.01, 0.2, 2.9, 4.3, 70), cut_include_right = F),
   make_brfss_prev_tbl(brfss_data_tbl, "English 20+", "Female", 20:120, cut_breaks = c(-0.01, 0.2, 1.4, 2.9, 70), cut_include_right = F),
   make_brfss_prev_tbl(brfss_data_tbl, "Zhao 20+", c("Male","Female"), 20:120, cut_breaks = c(-0.01, 0.09, 1.8, 3.2, 70), cut_include_right = F) 
 )
 prev_tbl
+
+prev_tbl |> write_csv("data/brfss_prev_recalc_tbl.csv")
+prev_tbl |> saveRDS("data/brfss_prev_recalc_tbl.rds")
+
+# Save in wide form
+prev_wide_tbl = prev_tbl |> 
+  select(prev_type, state, year, sex, alc_group, prev) |> 
+  mutate(alc_group = "prev_" |> paste0(alc_group)) |> 
+  pivot_wider(names_from = "alc_group", values_from = "prev") |> 
+  mutate(sex = sex |> str_to_lower())
+prev_wide_tbl |> saveRDS("data/brfss_alcohol_prev_wide_tbl.rds")
+ 
+# readRDS("data/brfss_alcohol_prev_tbl.rds")
 
 ## OLD METHOD -  Tag with groups 
 # brfss_data_tbl = brfss_data_tbl |>   

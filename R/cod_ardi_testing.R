@@ -26,7 +26,7 @@ death_aaf_tbl2 = death_aaf_tbl |> left_join(aaf_direct_tbl) |> replace_na(list(d
 # TODO: Demonstrate REPLACING these better MVC AAFs instead of adding.
 # TODO: check if new FARS code generates this same structure
 # TODO make vignette
-nc_mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
+mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
   filter(state == "North Carolina") |> 
   expand_age_range() |> 
   filter(year == max(year)) |> 
@@ -34,11 +34,12 @@ nc_mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
 death_aaf_tbl3 = death_aaf_tbl2 |> left_join(mvc_aaf_tbl) |> replace_na(list(mvc_aaf_num = 0))
 
 # THIRD: Create / join indirect (RRs/prevalence) AAFs  ####
+fetch_rr_wide_tbl() |> print(n=Inf)
 rr_tbl = fetch_rr_wide_tbl() |> pivot_rr_tbl_long() # TODO could change to a parameter on "get rr table", e.g. tidy = T = long/tidy
-brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_tbl.rds") |> # TODO this needs a prevalence type.
-  filter(state == "North Carolina") |> 
+brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_wide_tbl.rds") |> 
+  filter(state == "NC") |> 
   filter(year == max(year))
-# TODO MDF I'm not using the NIAAA adjustment of this BRFSS estimate yet.
+
 indirect_aaf_tbl = calc_indirect_aaf(rr_tbl, brfss_alcohol_prev_tbl)
 indirect_aaf_tbl |> select(cod_long = cause, year, sex, indirect_total_aaf, indirect_excess_aaf)
 
@@ -62,6 +63,7 @@ death_aaf_full_tbl = death_aaf_tbl4 |>
 # DONE! ####
 # Death data tagged and ready for counting
 death_aaf_full_tbl |> arrange(desc(indirect_excess_aaf))
+death_aaf_full_tbl |> arrange(desc(mvc_aaf_num))
 # death_aaf_full_tbl |> saveRDS("testing/death_aaf_full_tbl.rds")
 
 # EXAMPLE TABLES ####
