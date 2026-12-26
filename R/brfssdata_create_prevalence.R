@@ -1,16 +1,17 @@
 library(tidyverse)
 library(tictoc) # For timing
 library(brfssdata) # For BRFSS
-library(srvyr)
-library(tidycensus)
-# tidycensus for state FIPS
 
 # QUESTIONS
 # - Calc DRNKDY/WEK/MO seem msising in later years. Where are they? What are they used for?
 # - why drop territories? 66 72 78
 
-us_fips_tbl = tidycensus::fips_codes |> distinct(state, state_code)
+# FUNCTIONS PROPOSED
+# 1 - load_brfss_for_ardi(years)
+# 2 - prepare_brfss_ardi_vars()
+# 3 - make-prev_
 
+# STEP 1: LOAD BRFSS ####
 # Critical BRFSS variables (from CDC instructions)
 # _STATE SEX AGE _AGE80 _AGEG5YR ALCDAY5 AVEDRNK2 DRNK3GE5 MAXDRNKS _LLCPWT DRNKANY5 DROCDY3_ _RFBING5 _DRNKDY4 _DRNKWEK _DRNKMO4 _RFDRHV4 _RFDRHV5;
 brfss_var_regex = c("_STATE", "SEX", "_AGE80", "_AGEG5YR", "ALCDAY", "AVEDRNK", "DRNK3GE5", "MAXDRNKS", "DRNKANY", "DROCDY", "RFBING", "_LLCPWT") #, "DRNKDY", "DRNKWEK", "DRNKMO", "RFDRHV", "RFDRHV")
@@ -29,6 +30,7 @@ brfss_correct_year_vars = function(var_tbl, find_year, find_var, replace_var){
 }
 
 brfss_year_var_tbl = tibble(year = 2015:2025, var_list = list(brfss_var_regex)) |> 
+  # TODO - some of these are unused in the recent code. Let's discuss w team.
   brfss_correct_year_vars(2018, "SEX", "SEX1") |> 
   brfss_correct_year_vars(2019:2025, "SEX", "_SEX") |> 
   brfss_correct_year_vars(2011:2021, "ALCDAY", "ALCDAY5") |> 
@@ -69,6 +71,7 @@ brfss_data_tbl = brfss_data_tbl |>
   select(-state_code)
 
 # STEP 2: CALCULATE DRINKING ####
+
 
 ## 2A Two alc vars ####
 brfss_data_tbl = brfss_data_tbl |> 

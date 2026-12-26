@@ -34,7 +34,6 @@ mvc_aaf_tbl = get_mvc_aaf_tbl() |> # Get MVC AAF tbl from storage
 death_aaf_tbl3 = death_aaf_tbl2 |> left_join(mvc_aaf_tbl) |> replace_na(list(mvc_aaf_num = 0))
 
 # THIRD: Create / join indirect (RRs/prevalence) AAFs  ####
-fetch_rr_wide_tbl() |> print(n=Inf)
 rr_tbl = fetch_rr_wide_tbl() |> pivot_rr_tbl_long() # TODO could change to a parameter on "get rr table", e.g. tidy = T = long/tidy
 brfss_alcohol_prev_tbl = readRDS("data/brfss_alcohol_prev_wide_tbl.rds") |> 
   filter(state == "NC") |> 
@@ -107,7 +106,10 @@ death_aaf_full_tbl |>
 death_aaf_full_tbl |> 
   group_by(cod_disease_group, cod_time_group, year, sex) |> 
   summarize(aaf_sum = sum(aaf) |> as.integer()) |> 
-  uncount(aaf_sum) |> 
+  uncount(aaf_sum) |> # duplicates rows per a weight
   tbl_summary(by = year) |>   
   add_overall(last = T)
 # NB there are some additive dynamics of doing many groups at once here, given the group-sum-uncount method.
+
+## Weight based table methods ####
+death_aaf_full_tbl |> count(cod_disease_group, wt = aaf, sort = T)

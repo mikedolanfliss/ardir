@@ -1,5 +1,8 @@
 # TODO across the board check naming conventions - ardi_cod_long is probably ideal, for example
 library(tidyverse)
+library(tidycensus)
+
+us_fips_tbl = tidycensus::fips_codes |> distinct(state, state_code) # For FIPS state converstions in state tables
 
 workbook_url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQIiNisnSOi-NJbf8ZP9BnaF_p5en2yiTsSc-UNmYrwpN9vw-eMIAfu7ix_zD915jMdYDCgVmPIgZse/pub?gid={sheetid}&single=true&output=csv"
 
@@ -38,7 +41,7 @@ expand_sex_and_age = function(this_tbl){
 
 # COD HELPFUL FUNCTIONS ####
 
-## Create sythetic death records for testing 
+## Create sythetic death records for testing. Ideally this could  have a similar distribution to US CoDs.
 create_synth_death_data = function(n_records = 1000){
   tbl_to_return = tibble(
     age = sample(1:115, n_records, replace = T),
